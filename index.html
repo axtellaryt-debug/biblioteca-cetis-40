@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6B0024">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Catálogo de la biblioteca</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--vino:#6B0024;--oro:#C9A24A;--fondo:#F7F3EC;--tarjeta:#fff;--texto:#2B1B14;--sub:#6F6254;--borde:#E3D9C3;--ok:#1E7B34;--okbg:#E2F2E5;--mal:#B3261E;--malbg:#FBE6E4}
+@media (prefers-color-scheme:dark){:root{--fondo:#151215;--tarjeta:#231D22;--texto:#F1E7EA;--sub:#B9A9AF;--borde:#3A2F36;--ok:#7BD08A;--okbg:#1F3324;--mal:#FF8A80;--malbg:#3A2123;--vino:#A31F4A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--vino);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center;border-bottom:4px solid var(--oro)}
+header img{height:50px;width:auto;border-radius:8px;background:#fff;padding:3px}
+header h1{font-size:1.05rem;margin:0;line-height:1.2}header p{margin:3px 0 0;font-size:.85rem;opacity:.92}
+nav{display:flex;position:sticky;top:0;background:var(--fondo);z-index:5;border-bottom:1px solid var(--borde)}
+nav button{flex:1;padding:14px 4px;font:inherit;font-weight:700;border:0;background:none;color:var(--sub);border-bottom:4px solid transparent}
+nav button.on{color:var(--vino);border-bottom-color:var(--oro)}
+main{padding:14px;max-width:760px;margin:0 auto}
+.controles{display:grid;gap:10px;margin-bottom:12px}
+input[type=text],input[type=search],input[type=tel],select{width:100%;padding:14px;font:inherit;border:2px solid var(--borde);border-radius:12px;background:var(--tarjeta);color:var(--texto)}
+.tarjeta{background:var(--tarjeta);border:2px solid var(--borde);border-radius:14px;padding:14px;margin-bottom:10px}
+.titulo{font-weight:700}.meta{color:var(--sub);font-size:.9rem;margin-top:2px}
+.etq{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:999px;font-size:.85rem;font-weight:700}
+.ok{background:var(--okbg);color:var(--ok)}.mal{background:var(--malbg);color:var(--mal)}
+.vacio,.nota{color:var(--sub);text-align:center;padding:16px}
+label.sw{display:flex;gap:10px;align-items:center;font-size:.95rem}
+label.sw input{width:22px;height:22px}
+button.acc{padding:14px;font:inherit;font-weight:700;border:0;border-radius:12px;background:var(--vino);color:#fff;width:100%}
+.barraInst{padding:10px 14px;background:var(--tarjeta);border-bottom:1px solid var(--borde);text-align:center}
+.barraInst button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:999px;background:var(--vino);color:#fff}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.hoja{background:var(--tarjeta);color:var(--texto);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 20px 28px}
+.hoja h2{margin:0 0 8px;font-size:1.15rem}.hoja ol{padding-left:22px;margin:8px 0 14px}.hoja li{margin:6px 0}
+footer{text-align:center;color:var(--sub);font-size:.8rem;padding:16px}
+</style></head><body>
+<header><img id="logoI" alt="" hidden><div><h1 id="nom"></h1><p id="lema"></p></div><img id="logoD" alt="" hidden style="margin-left:auto"></header>
+<div id="barraInst" class="barraInst" hidden><button id="inst">📲 Instalar app en tu celular</button></div>
+<nav id="tabs"></nav>
+<main id="vista"></main>
+<footer id="pie"></footer>
+<script>
+"use strict";
+var D = null, FUENTE = "catalogo.json", PWA = true, tab = "libros", F = {q: "", g: "", solo: false}, pintarLista = function () {};
+function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }
+function norm(s) { return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function cab() {
+  document.title = "Biblioteca " + D.escuela.corto;
+  document.getElementById("nom").textContent = D.escuela.nombre;
+  var l = document.getElementById("lema"); l.textContent = D.escuela.lema || ""; l.hidden = !D.escuela.lema;
+  [["logoI", D.logos.izq], ["logoD", D.logos.der]].forEach(function (p) {
+    var i = document.getElementById(p[0]); if (p[1]) { i.src = p[1]; i.hidden = false; } else { i.hidden = true; }
+  });
+  document.getElementById("pie").textContent = "Consulta informativa · actualizado " + D.actualizado + ". Para pedir un libro acércate a la biblioteca.";
+}
+function tabs() {
+  var t = [["libros", "📚 Libros"]];
+  if (D.equipos_activo) t.push(["equipos", "💻 Equipos"]);
+  if (D.salones_activo) t.push(["salones", "🏫 Salones"]);
+  if (D.mis_prestamos) t.push(["mios", "📖 Mis préstamos"]);
+  if (!t.some(function (x) { return x[0] === tab; })) tab = "libros";
+  var n = document.getElementById("tabs"); n.textContent = "";
+  t.forEach(function (x) {
+    var b = el("button", x[0] === tab ? "on" : "", x[1]);
+    b.onclick = function () { tab = x[0]; vista(); };
+    n.appendChild(b);
+  });
+}
+function vistaLibros(m) {
+  var c = el("div", "controles"), q = el("input"), g = el("select"), lw = el("label", "sw"), s = el("input");
+  q.type = "search"; q.placeholder = "Buscar por título, autor o editorial…"; q.value = F.q;
+  g.appendChild(new Option("Todos los géneros", ""));
+  D.generos.forEach(function (x) { g.appendChild(new Option(x, x)); }); g.value = F.g;
+  s.type = "checkbox"; s.checked = F.solo; lw.appendChild(s); lw.appendChild(document.createTextNode("Mostrar solo los disponibles"));
+  c.appendChild(q); c.appendChild(g); c.appendChild(lw); m.appendChild(c);
+  var cont = el("div"), cuenta = el("p", "nota"); m.appendChild(cuenta); m.appendChild(cont);
+  pintarLista = function () {
+    var nq = norm(F.q), ok = D.libros.filter(function (b) {
+      return (!F.g || b.genero === F.g) && (!F.solo || b.disponibles > 0) &&
+        (!nq || norm(b.titulo + " " + b.autor + " " + b.editorial + " " + b.codigo).indexOf(nq) >= 0);
+    });
+    cont.textContent = "";
+    cuenta.textContent = ok.length + " de " + D.libros.length + " libros";
+    if (!ok.length) cont.appendChild(el("p", "vacio", "No hay libros con esos datos."));
+    ok.forEach(function (b) {
+      var k = el("div", "tarjeta");
+      k.appendChild(el("div", "titulo", b.titulo));
+      k.appendChild(el("div", "meta", b.autor + " · " + b.editorial));
+      if (b.genero) k.appendChild(el("div", "meta", b.genero));
+      k.appendChild(el("span", "etq " + (b.disponibles > 0 ? "ok" : "mal"),
+        b.disponibles > 0 ? "✔ Disponible: " + b.disponibles + (b.disponibles === 1 ? " ejemplar" : " ejemplares") : "✖ Ahora prestado"));
+      cont.appendChild(k);
+    });
+  };
+  q.oninput = function () { F.q = q.value; pintarLista(); };
+  g.onchange = function () { F.g = g.value; pintarLista(); };
+  s.onchange = function () { F.solo = s.checked; pintarLista(); };
+  pintarLista();
+}
+function vistaLista(m, titulo, vacio, filas) {
+  m.appendChild(el("p", "nota", titulo));
+  if (!filas.length) m.appendChild(el("p", "vacio", vacio));
+  filas.forEach(function (f) { var k = el("div", "tarjeta"); k.appendChild(el("div", "titulo", f[0])); if (f[1]) k.appendChild(el("div", "meta", f[1])); m.appendChild(k); });
+}
+function vistaMios(m) {
+  m.appendChild(el("p", "nota", "Escribe tu matrícula (14 dígitos) para ver qué tienes prestado y cuándo vence. Solo se muestran títulos y fechas."));
+  var i = el("input"), b = el("button", "acc", "Consultar"), r = el("div"); i.type = "tel"; i.maxLength = 14; i.placeholder = "Matrícula";
+  i.setAttribute("inputmode", "numeric"); i.setAttribute("autocomplete", "off");
+  var cj = el("div", "controles"); cj.appendChild(i); cj.appendChild(b); m.appendChild(cj); m.appendChild(r);
+  b.onclick = function () {
+    r.textContent = "";
+    if (!/^\d{14}$/.test(i.value)) { r.appendChild(el("p", "vacio", "La matrícula tiene 14 dígitos.")); return; }
+    fetch("/api/mis-prestamos?m=" + encodeURIComponent(i.value), { cache: "no-store" }).then(function (x) { return x.json(); }).then(function (j) {
+      if (j.error) { r.appendChild(el("p", "vacio", j.error)); return; }
+      if (!j.prestamos.length) { r.appendChild(el("p", "vacio", "No tienes préstamos activos (o la matrícula no está registrada).")); return; }
+      j.prestamos.forEach(function (p) {
+        var k = el("div", "tarjeta"); k.appendChild(el("div", "titulo", p.recurso));
+        k.appendChild(el("span", "etq " + (p.vencido ? "mal" : "ok"), (p.vencido ? "⚠ Venció el " : "Devolver el ") + p.vence)); r.appendChild(k);
+      });
+    }).catch(function () { r.appendChild(el("p", "vacio", "No se pudo consultar. Intenta de nuevo.")); });
+  };
+}
+function vista() {
+  tabs(); var m = document.getElementById("vista"); m.textContent = ""; pintarLista = function () {};
+  if (tab === "libros") vistaLibros(m);
+  else if (tab === "equipos") vistaLista(m, "Equipos que están prestados en este momento (los que no aparecen aquí no necesariamente están libres: pregunta en la biblioteca).", "Ahora no hay equipos prestados.",
+    D.equipos.map(function (e) { return [e.nombre, e.cantidad > 1 ? e.cantidad + " unidades prestadas" : "Prestado"]; }));
+  else if (tab === "salones") vistaLista(m, "Salones reservados hoy.", "No hay reservaciones de salones para hoy.",
+    D.salones.map(function (s) { return [s.salon, "Reservado " + s.horario]; }));
+  else if (tab === "mios") vistaMios(m);
+}
+var promptInstalar = null;
+function instalada() { return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+function botonInstalar() { document.getElementById("barraInst").hidden = instalada(); }
+function ayudaInstalar() {
+  var ua = navigator.userAgent || "", ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var pasos, nota = "";
+  if (ios) {
+    pasos = ["Toca el botón Compartir (el cuadrito con una flecha hacia arriba) en la barra de tu navegador.", "Baja y elige «Agregar a inicio».", "Toca «Agregar»."];
+    nota = "Quedará como una app en tu pantalla de inicio y se abrirá a pantalla completa, sin barra del navegador.";
+  } else if (/Android/.test(ua)) {
+    if (location.protocol === "https:") { pasos = ["Abre el menú ⋮ de Chrome (arriba a la derecha).", "Elige «Instalar app».", "Confirma con «Instalar»."]; }
+    else {
+      pasos = ["Abre el menú ⋮ de Chrome (arriba a la derecha).", "Elige «Agregar a la pantalla de inicio»."];
+      nota = "Para que se instale como app completa (sin barra del navegador), la biblioteca debe publicar este catálogo con una dirección segura (https). Pídeselo a la biblioteca.";
+    }
+  } else { pasos = ["En el menú de tu navegador busca «Instalar» o «Agregar a la pantalla de inicio»."]; }
+  var velo = el("div", "velo"), hoja = el("div", "hoja"), ol = el("ol");
+  hoja.appendChild(el("h2", "", "Instalar la app"));
+  pasos.forEach(function (x) { ol.appendChild(el("li", "", x)); });
+  hoja.appendChild(ol);
+  if (nota) hoja.appendChild(el("p", "nota", nota));
+  var cerrar = el("button", "acc", "Entendido");
+  cerrar.onclick = function () { document.body.removeChild(velo); };
+  velo.onclick = function (e) { if (e.target === velo) document.body.removeChild(velo); };
+  hoja.appendChild(cerrar); velo.appendChild(hoja); document.body.appendChild(velo);
+}
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); promptInstalar = e; botonInstalar(); });
+window.addEventListener("appinstalled", function () { promptInstalar = null; document.getElementById("barraInst").hidden = true; });
+document.getElementById("inst").onclick = function () {
+  if (promptInstalar) { promptInstalar.prompt(); promptInstalar.userChoice.then(function () { promptInstalar = null; }); }
+  else ayudaInstalar();
+};
+botonInstalar();
+if (PWA && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  navigator.serviceWorker.register("sw.js").catch(function () {});
+}
+function iniciar() { cab(); vista(); botonInstalar(); }
+if (D) { iniciar(); }
+else {
+  var cargar = function () {
+    fetch(FUENTE + (FUENTE.indexOf("/api/") === 0 ? "" : "?v=" + Math.floor(Date.now() / 60000)), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var primera = !D; D = d; if (primera) { iniciar(); } else { cab(); tabs(); pintarLista(); }
+    }).catch(function () { if (!D) document.getElementById("vista").appendChild(el("p", "vacio", "No se pudo conectar con la biblioteca. Revisa que estés en el mismo Wi-Fi.")); });
+  };
+  cargar(); setInterval(cargar, 30000);
+}
+</script></body></html>
